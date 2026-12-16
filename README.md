@@ -2,6 +2,8 @@
 
 Doom-style raycasting first-person shooter.
 
+**[▶ Play online](https://barkinspider.github.io/doom/doom.html)**
+
 Part of the [Chateau Lake game collection](http://oracle.inetd.com/GAMES/) — coded by Qwen4 on a home PC using Basalt and Strata.
 
 ## Run
