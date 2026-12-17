@@ -9,10 +9,12 @@ window.$RefreshSig$ = () => (type) => type;</script>
   <script type="module" src="/@vite/client"></script>
 
 <meta charset="utf-8">
-<title>DOOMED - Raycasting FPS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DOOMED - Raycasting FPS v1.1.0</title>
 <style>
-  html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden;font-family:'Courier New',monospace;}
-  #c{width:100vw;height:100vh;object-fit:contain;display:block;cursor:crosshair;}
+  html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden;font-family:'Courier New',monospace;
+    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #c{width:100vw;height:100vh;object-fit:contain;display:block;cursor:crosshair;touch-action:none;}
   #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at center,rgba(40,0,0,.92),rgba(0,0,0,.97));color:#e8e8e8;z-index:10;text-align:center;}
   #overlay h1{font-size:64px;color:#c22;text-shadow:0 0 20px #f00,0 0 60px #900;margin:0 0 10px;letter-spacing:8px;}
@@ -32,8 +34,10 @@ window.$RefreshSig$ = () => (type) => type;</script>
   <h2>&#9760; A raycasting descent &#9760;</h2>
   <p><span class="key">WASD</span> move &nbsp;|&nbsp; <span class="key">MOUSE</span> look &nbsp;|&nbsp; <span class="key">CLICK / SPACE</span> fire</p>
   <p><span class="key">SHIFT</span> run &nbsp;|&nbsp; <span class="key">ARROWS</span> also work &nbsp;|&nbsp; <span class="key">P</span> pause</p>
+  <p><span class="key">TOUCH</span> LEFT HALF move &nbsp;&middot;&nbsp; RIGHT HALF look &nbsp;&middot;&nbsp; TAP fire</p>
   <p>Grab health &amp; ammo, blast the demons, and reach the <span style="color:#4f4">green portal</span> to escape.</p>
   <button id="start">ENTER HELL</button>
+  <p style="font-size:12px;color:#666;margin-top:16px;">v1.1.0</p>
 </div>
 <script>
 "use strict";
@@ -326,6 +330,46 @@ addEventListener('mousemove',e=>{
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==cv && state==='play' && !paused) setPaused(true);
 });
+/* ---- touch controls: left half = move stick, right half = look / tap fire ---- */
+const TAP_MS=250, TAP_SLOP=14, STICK_DZ=14;
+let moveTouch=null, lookTouch=null;
+function clearMoveKeys(){ keys['KeyW']=keys['KeyS']=keys['KeyA']=keys['KeyD']=false; }
+document.addEventListener('touchstart',e=>{
+  if(state!=='play'||paused) return; // let overlay buttons receive taps
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    if(t.clientX<innerWidth/2){
+      if(!moveTouch) moveTouch={id:t.identifier,x0:t.clientX,y0:t.clientY};
+    } else if(!lookTouch){
+      lookTouch={id:t.identifier,x0:t.clientX,y0:t.clientY,x:t.clientX,y:t.clientY,t0:performance.now(),moved:false};
+    }
+  }
+},{passive:false});
+document.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    if(moveTouch&&t.identifier===moveTouch.id){
+      const dx=t.clientX-moveTouch.x0, dy=t.clientY-moveTouch.y0;
+      keys['KeyW']=dy<-STICK_DZ; keys['KeyS']=dy>STICK_DZ;
+      keys['KeyA']=dx<-STICK_DZ; keys['KeyD']=dx>STICK_DZ;
+    } else if(lookTouch&&t.identifier===lookTouch.id){
+      player.a+=(t.clientX-lookTouch.x)*0.006;
+      lookTouch.x=t.clientX; lookTouch.y=t.clientY;
+      if(Math.abs(t.clientX-lookTouch.x0)>TAP_SLOP||Math.abs(t.clientY-lookTouch.y0)>TAP_SLOP) lookTouch.moved=true;
+    }
+  }
+},{passive:false});
+function endTouch(e){
+  for(const t of e.changedTouches){
+    if(moveTouch&&t.identifier===moveTouch.id){ moveTouch=null; clearMoveKeys(); }
+    else if(lookTouch&&t.identifier===lookTouch.id){
+      if(!lookTouch.moved && performance.now()-lookTouch.t0<TAP_MS) shoot();
+      lookTouch=null;
+    }
+  }
+}
+document.addEventListener('touchend',endTouch,{passive:false});
+document.addEventListener('touchcancel',endTouch,{passive:false});
 function showOverlay(title,html,btn){
   overlay.innerHTML=`<h1>${title}</h1>${html}<button id="start">${btn}</button>`;
   overlay.classList.remove('hidden');
